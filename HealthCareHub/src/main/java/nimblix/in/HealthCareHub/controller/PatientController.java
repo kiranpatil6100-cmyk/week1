@@ -10,10 +10,14 @@ import nimblix.in.HealthCareHub.dto.PatientExportResponse;
 import nimblix.in.HealthCareHub.model.Role;
 import nimblix.in.HealthCareHub.service.AuthService;
 import nimblix.in.HealthCareHub.service.PatientService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/patients")
@@ -74,6 +78,24 @@ public class PatientController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ApiMessageResponse(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{patientId}/export/excel")
+    @PreAuthorize("hasAnyRole('DOCTOR','NURSE')")
+    public ResponseEntity<?> exportPatientDataAsExcel(@PathVariable Long patientId) {
+        try {
+            byte[] excelBytes = patientService.exportPatientDataAsExcel(patientId);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=patient-" + patientId + ".xlsx")
+                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(excelBytes);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ApiMessageResponse(e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiMessageResponse("Failed to generate Excel export"));
         }
     }
 }
